@@ -71,3 +71,6 @@ footer { display: flex; align-items: center; gap: 6px; padding: 13px 22px; color
 .person-option:has(input:checked) { border-color: #91c3a5; background: #f4faf6; }
 .empty-icon svg { width: 23px; height: 23px; }
 .empty-action { margin-top: 14px; padding: 8px 12px; border: 1px solid #b8d5c3; border-radius: 8px; background: #fff; color: #24725a; font-size: 12px; font-weight: 700; }
+.refresh-indicator { margin-left: auto; flex: 0 0 15px; width: 15px; height: 15px; }
+.refresh-indicator .spinner { display: block; }
+.message + .section-heading, .message + .filter-bar { margin-top: 16px; }

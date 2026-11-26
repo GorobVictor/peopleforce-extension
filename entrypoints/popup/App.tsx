@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchCalendar } from '@/lib/peopleforce';
 import { parseCalendar, type CalendarPerson } from '@/lib/calendar-parser';
 import { mergeCalendars, monthsForRange } from '@/lib/calendar-view';
+import { calendarCacheKey, readCachedCalendar } from '@/lib/calendar-cache';
 import './App.css';
 
 type Tab = 'today' | 'month' | 'range' | 'settings';
@@ -35,7 +36,7 @@ function App() {
   const [saving, setSaving] = useState(false);
   const [storageError, setStorageError] = useState('');
   const [search, setSearch] = useState('');
-  const [calendar, setCalendar] = useState<CalendarPerson[] | null>(null);
+  const [calendarData, setCalendarData] = useState<{ key: string; people: CalendarPerson[]; updatedAt: number } | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
@@ -47,6 +48,7 @@ function App() {
   const monthKey = useMemo(() => {
     try { return monthsForRange(loadFrom, loadTo).join(','); } catch { return ''; }
   }, [loadFrom, loadTo]);
+  const calendar = calendarData?.key === monthKey ? calendarData.people : null;
 
   useEffect(() => {
     browser.storage.local.get('selectedPeople').then((data) => {
@@ -56,20 +58,38 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setCalendar(null); setError(''); setLoading(true);
+    setError(''); setLoading(true);
     if (!monthKey) {
       try { monthsForRange(loadFrom, loadTo); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Некоректний період.'); }
       setLoading(false);
       return () => controller.abort();
     }
-    (async () => {
-      const results: CalendarPerson[][] = [];
-      for (const value of monthKey.split(',')) {
-        results.push(parseCalendar(await fetchCalendar(value, controller.signal)));
+    const months = monthKey.split(',');
+    const records = new Map<string, { people: CalendarPerson[]; updatedAt: number }>();
+    const refreshed = new Set<string>();
+    const publish = () => {
+      if (controller.signal.aborted || !months.every((value) => records.has(value))) return;
+      const entries = months.map((value) => records.get(value)!);
+      setCalendarData({ key: monthKey, people: mergeCalendars(entries.map((entry) => entry.people)), updatedAt: Math.min(...entries.map((entry) => entry.updatedAt)) });
+    };
+    browser.storage.local.get(months.map(calendarCacheKey)).then((stored) => {
+      for (const value of months) {
+        const cached = readCachedCalendar(stored[calendarCacheKey(value)]);
+        if (cached && !refreshed.has(value)) records.set(value, cached);
       }
-      return results;
+      publish();
+    }).catch(() => { /* Cache is optional; the request can still succeed. */ });
+    (async () => {
+      for (const value of months) {
+        const people = parseCalendar(await fetchCalendar(value, controller.signal));
+        if (controller.signal.aborted) return;
+        const cached = { people, updatedAt: Date.now() };
+        refreshed.add(value);
+        records.set(value, cached);
+        publish();
+        void browser.storage.local.set({ [calendarCacheKey(value)]: cached }).catch(() => { /* Keep the fresh data in memory. */ });
+      }
     })()
-      .then((results) => { if (!controller.signal.aborted) setCalendar(mergeCalendars(results)); })
       .catch((reason: unknown) => { if (!controller.signal.aborted) setError(reason instanceof TypeError ? 'Не вдалося з’єднатися з PeopleForce. Перевірте мережу та спробуйте ще раз.' : reason instanceof Error ? reason.message : 'Не вдалося завантажити календар.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -95,17 +115,17 @@ function App() {
     <header className="header">
       <div className="brand-icon"><Icon name="calendar" /></div>
       <div><div className="eyebrow">PEOPLEFORCE</div><h1>Відсутності команди</h1></div>
-      
+      <div className="refresh-indicator" role="status" aria-live="polite">{loading && calendar && <><span className="spinner" aria-hidden="true" /><span className="sr-only">Оновлюємо збережені дані</span></>}</div>
     </header>
     <nav className="tabs" aria-label="Розділи календаря">
       {tabs.map((item) => <button key={item.id} type="button" aria-current={tab === item.id ? 'page' : undefined} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}>{item.label}</button>)}
     </nav>
     <section className="content">
       {tab === 'range' && <div className="range-inputs"><label>Від<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label>До<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label></div>}
-      {(loading || !selectionReady) && <div className="state" role="status"><span className="spinner" />Завантажуємо календар...</div>}
-      {error && !loading && <div className="message error" role="alert"><strong>Не вдалося отримати календар</strong><p>{error}</p><button className="secondary" onClick={() => setRetry((value) => value + 1)}>Спробувати знову</button></div>}
+      {((loading && !calendar) || !selectionReady) && <div className="state" role="status"><span className="spinner" />Завантажуємо календар...</div>}
+      {error && !loading && <div className="message error" role="alert"><strong>{calendar ? 'Не вдалося оновити календар' : 'Не вдалося отримати календар'}</strong><p>{error}</p>{calendar && <p>Показуємо збережені дані від {new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short' }).format(calendarData!.updatedAt)}.</p>}<button className="secondary" onClick={() => setRetry((value) => value + 1)}>Спробувати знову</button></div>}
       {storageError && <div className="message error" role="alert">{storageError}</div>}
-      {!loading && selectionReady && !error && calendar && monthKey && (tab === 'settings' ? <>
+      {selectionReady && calendar && monthKey && (tab === 'settings' ? <>
         <div className="section-heading"><div><p className="kicker">ФІЛЬТР</p><h2>Люди</h2><p className="description">Оберіть людей, чиї відсутності хочете бачити. Якщо нікого не обрано, показуємо всіх.</p></div></div>
         <div className="filter-bar"><span>{selection.length ? `Обрано: ${selection.length}` : 'Показуємо всіх'}</span>{selection.length > 0 && <button className="text-button" disabled={!selectionReady || saving} onClick={() => void updateSelection([])}>Очистити</button>}</div>
         <label className="search"><span className="sr-only">Пошук людей</span><Icon name="search" /><input type="search" placeholder="Знайти людину" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
