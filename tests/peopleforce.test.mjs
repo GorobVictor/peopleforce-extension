@@ -10,7 +10,7 @@ test('builds the requested month range, including leap years', () => {
   assert.equal(calendarUrl('2100-02').searchParams.get('to'), '2100-02-28');
   assert.equal(calendarUrl('2026-11').searchParams.get('from'), '2026-11-01');
   assert.equal(calendarUrl('2026-11').searchParams.get('to'), '2026-11-30');
-  assert.equal(calendarUrl('2026-11').searchParams.get('persist'), 'true');
+  assert.equal(calendarUrl('2026-11').searchParams.get('persist'), 'false');
   assert.throws(() => calendarUrl('2026-13'));
 });
 
