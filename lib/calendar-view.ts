@@ -1,5 +1,40 @@
 import type { CalendarPerson } from './calendar-parser.ts';
 
+const isoDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const localDate = (date: string) => new Date(`${date}T12:00:00`);
+export function addDays(date: string, days: number): string {
+  const value = localDate(date);
+  value.setDate(value.getDate() + days);
+  return isoDate(value);
+}
+
+export function weekRange(today: string, offset = 0): { from: string; to: string } {
+  const day = localDate(today).getDay();
+  const from = addDays(today, -((day + 6) % 7) + offset * 7);
+  return { from, to: addDays(from, 6) };
+}
+
+export function monthRange(today: string, offset = 0): { from: string; to: string } {
+  const date = localDate(today);
+  const first = new Date(date.getFullYear(), date.getMonth() + offset, 1, 12);
+  const last = new Date(date.getFullYear(), date.getMonth() + offset + 1, 0, 12);
+  return { from: isoDate(first), to: isoDate(last) };
+}
+
+/** Month boundaries may be clipped by PeopleForce, so avoid guessing there. */
+export function absenceHint(from: string, to: string, today: string, otherAbsences: { from: string; to: string }[] = []): string | null {
+  if (from === addDays(today, 1) && !from.endsWith('-01')) return 'Починається завтра';
+  const end = localDate(to);
+  const isMonthEnd = end.getMonth() !== localDate(addDays(to, 1)).getMonth();
+  const next = addDays(to, 1);
+  if (from <= today && to >= today && !isMonthEnd && !otherAbsences.some((item) => item.from <= next && item.to >= next)) {
+    if (next === addDays(today, 1)) return 'Очікуване повернення завтра';
+    const date = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' }).format(localDate(next));
+    return `Очікуване повернення: ${date}`;
+  }
+  return null;
+}
+
 export function monthsForRange(from: string, to: string): string[] {
   const valid = (date: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;

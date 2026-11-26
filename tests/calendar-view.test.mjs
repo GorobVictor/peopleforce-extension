@@ -20,3 +20,19 @@ test('merges the same absence across months without merging different people or 
   ]);
   assert.equal(data[0][0].absences[0].to, '2025-12-31');
 });
+
+test('week and month shortcuts cross month and year boundaries', async () => {
+  const { weekRange, monthRange } = await import('../lib/calendar-view.ts');
+  assert.deepEqual(weekRange('2026-01-01'), { from: '2025-12-29', to: '2026-01-04' });
+  assert.deepEqual(weekRange('2026-01-04', 1), { from: '2026-01-05', to: '2026-01-11' });
+  assert.deepEqual(monthRange('2025-12-31', 1), { from: '2026-01-01', to: '2026-01-31' });
+});
+
+test('hints avoid guessing at clipped month boundaries and overlapping absences', async () => {
+  const { absenceHint } = await import('../lib/calendar-view.ts');
+  assert.equal(absenceHint('2026-11-27', '2026-11-28', '2026-11-26'), 'Починається завтра');
+  assert.equal(absenceHint('2026-12-01', '2026-12-02', '2026-11-30'), null);
+  assert.equal(absenceHint('2026-11-25', '2026-11-26', '2026-11-26'), 'Очікуване повернення завтра');
+  assert.equal(absenceHint('2026-11-25', '2026-11-30', '2026-11-26'), null);
+  assert.equal(absenceHint('2026-11-25', '2026-11-26', '2026-11-26', [{ from: '2026-11-27', to: '2026-11-28' }]), null);
+});

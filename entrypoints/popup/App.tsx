@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchCalendar } from '@/lib/peopleforce';
 import { parseCalendar, type CalendarPerson } from '@/lib/calendar-parser';
-import { mergeCalendars, monthsForRange } from '@/lib/calendar-view';
+import { absenceHint, mergeCalendars, monthRange, monthsForRange, weekRange } from '@/lib/calendar-view';
 import { calendarCacheKey, readCachedCalendar } from '@/lib/calendar-cache';
 import './App.css';
 
-type Tab = 'today' | 'month' | 'range' | 'settings';
+type Tab = 'today' | 'week' | 'nextWeek' | 'month' | 'range' | 'settings';
 type Selection = { id: string; name: string }[];
 const tabs: { id: Tab; label: string }[] = [
-  { id: 'today', label: 'Сьогодні' }, { id: 'month', label: 'Цей місяць' },
+  { id: 'today', label: 'Сьогодні' }, { id: 'week', label: 'Цей тиждень' },
+  { id: 'nextWeek', label: 'Наступний тиждень' }, { id: 'month', label: 'Цей місяць' },
   { id: 'range', label: 'Вибрати дати' }, { id: 'settings', label: 'Налаштування' },
 ];
 const dateString = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -40,8 +41,9 @@ function App() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
-  const rangeFrom = tab === 'range' ? from : tab === 'today' ? today : `${month}-01`;
-  const rangeTo = tab === 'range' ? to : tab === 'today' ? today : `${month}-${lastDay}`;
+  const activeRange = tab === 'range' ? { from, to } : tab === 'today' ? { from: today, to: today } : tab === 'week' ? weekRange(today) : tab === 'nextWeek' ? weekRange(today, 1) : monthRange(today);
+  const rangeFrom = activeRange.from;
+  const rangeTo = activeRange.to;
   // Settings needs the current month's complete list regardless of the selected date range.
   const loadFrom = tab === 'settings' ? `${month}-01` : rangeFrom;
   const loadTo = tab === 'settings' ? `${month}-${lastDay}` : rangeTo;
@@ -121,9 +123,9 @@ function App() {
       {tabs.map((item) => <button key={item.id} type="button" aria-current={tab === item.id ? 'page' : undefined} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}>{item.label}</button>)}
     </nav>
     <section className="content">
-      {tab === 'range' && <div className="range-inputs"><label>Від<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label>До<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label></div>}
+      {tab === 'range' && <><div className="range-presets" aria-label="Швидкий вибір періоду">{[{ label: 'Цей тиждень', range: weekRange(today) }, { label: 'Наступний тиждень', range: weekRange(today, 1) }, { label: 'Цей місяць', range: monthRange(today) }, { label: 'Наступний місяць', range: monthRange(today, 1) }].map(({ label, range }) => <button key={label} type="button" aria-pressed={from === range.from && to === range.to} onClick={() => { setFrom(range.from); setTo(range.to); }}>{label}</button>)}</div><div className="range-inputs"><label>Від<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label>До<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label></div></>}
       {((loading && !calendar) || !selectionReady) && <div className="state" role="status"><span className="spinner" />Завантажуємо календар...</div>}
-      {error && !loading && <div className="message error" role="alert"><strong>{calendar ? 'Не вдалося оновити календар' : 'Не вдалося отримати календар'}</strong><p>{error}</p>{calendar && <p>Показуємо збережені дані від {new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short' }).format(calendarData!.updatedAt)}.</p>}<button className="secondary" onClick={() => setRetry((value) => value + 1)}>Спробувати знову</button></div>}
+      {error && !loading && <div className="message error" role="alert"><strong>{calendar ? 'Не вдалося оновити календар' : 'Не вдалося отримати календар'}</strong><p>{error}</p>{calendar && <p>Показуємо збережені дані від {new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short' }).format(calendarData!.updatedAt)}.</p>}<div className="error-actions">{error.includes('Увійдіть у PeopleForce') && <a className="secondary" href="https://wtt-solutions.peopleforce.io/" target="_blank" rel="noreferrer">Відкрити PeopleForce</a>}<button className="secondary" onClick={() => setRetry((value) => value + 1)}>Спробувати знову</button></div></div>}
       {storageError && <div className="message error" role="alert">{storageError}</div>}
       {selectionReady && calendar && monthKey && (tab === 'settings' ? <>
         <div className="section-heading"><div><p className="kicker">ФІЛЬТР</p><h2>Люди</h2><p className="description">Оберіть людей, чиї відсутності хочете бачити. Якщо нікого не обрано, показуємо всіх.</p></div></div>
@@ -131,12 +133,12 @@ function App() {
         <label className="search"><span className="sr-only">Пошук людей</span><Icon name="search" /><input type="search" placeholder="Знайти людину" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
         <div className="people-list">{options.length ? options.map((person) => <label className="person-option" key={person.id}><span className="avatar">{person.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><span>{person.name}</span><input type="checkbox" disabled={!selectionReady || saving} checked={selection.some((item) => item.id === person.id)} onChange={(event) => void updateSelection(event.target.checked ? [...selection, { id: person.id, name: person.name }] : selection.filter((item) => item.id !== person.id))} /></label>) : <p className="empty-small">Людей не знайдено.</p>}</div>
       </> : <>
-        <div className="section-heading"><div><p className="kicker">ОГЛЯД ВІДСУТНОСТЕЙ</p><h2>{tab === 'today' ? 'Сьогодні' : tab === 'month' ? 'Цей місяць' : 'Обраний період'}</h2><p className="description">{rangeFrom === rangeTo ? formatDate(rangeFrom) : `${formatDate(rangeFrom)} — ${formatDate(rangeTo)}`}</p></div><span className="count"><strong>{total}</strong><span>записів</span></span></div>
+        <div className="section-heading"><div><p className="kicker">ОГЛЯД ВІДСУТНОСТЕЙ</p><h2>{tab === 'today' ? 'Сьогодні' : tab === 'week' ? 'Цей тиждень' : tab === 'nextWeek' ? 'Наступний тиждень' : tab === 'month' ? 'Цей місяць' : 'Обраний період'}</h2><p className="description">{rangeFrom === rangeTo ? formatDate(rangeFrom) : `${formatDate(rangeFrom)} — ${formatDate(rangeTo)}`}</p></div><span className="count"><strong>{total}</strong><span>записів</span></span></div>
         <div className="filter-note"><Icon name="filter" />{selection.length ? `Обрано людей: ${selection.length}` : 'Показуємо всіх людей'}<button className="text-button" onClick={() => setTab('settings')}>Змінити</button></div>
-        {visible.length ? <div className="absence-list">{visible.map((person) => <article className="person-card" key={person.id}><div className="person-heading"><span className="avatar">{person.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><strong>{person.name}</strong></div><div className="events">{person.absences.map((absence) => <div className="event" key={absence.id}><span className="event-mark" /><div><strong>{absence.type}</strong><p>{formatDate(absence.from)}{absence.to !== absence.from && ` — ${formatDate(absence.to)}`}</p></div>{absence.status && <span className="event-status">{absence.status}</span>}</div>)}</div></article>)}</div> : <div className="empty"><div className="empty-icon"><Icon name="check" /></div><strong>Відсутностей не знайдено</strong><p>За цей період для обраних людей немає записів.</p>{selection.length > 0 && <button className="empty-action" onClick={() => setTab('settings')}>Перевірити фільтр людей</button>}</div>}
+        {visible.length ? <div className="absence-list">{visible.map((person) => <article className="person-card" key={person.id}><div className="person-heading"><span className="avatar">{person.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><strong>{person.name}</strong></div><div className="events">{person.absences.map((absence) => <div className="event" key={absence.id}><span className="event-mark" /><div><strong>{absence.type}</strong><p>{formatDate(absence.from)}{absence.to !== absence.from && ` — ${formatDate(absence.to)}`}</p>{absenceHint(absence.from, absence.to, today, (people.find((item) => item.id === person.id)?.absences ?? []).filter((item) => item.id !== absence.id)) && <p className="event-hint">{absenceHint(absence.from, absence.to, today, (people.find((item) => item.id === person.id)?.absences ?? []).filter((item) => item.id !== absence.id))}</p>}</div>{absence.status && <span className="event-status">{absence.status}</span>}</div>)}</div></article>)}</div> : <div className="empty"><div className="empty-icon"><Icon name="check" /></div><strong>Відсутностей не знайдено</strong><p>За цей період для обраних людей немає записів.</p>{selection.length > 0 && <button className="empty-action" onClick={() => setTab('settings')}>Перевірити фільтр людей</button>}</div>}
       </>)}
     </section>
-    <footer><span className="footer-dot" /> PEOPLEFORCE · КАЛЕНДАР ВІДСУТНОСТЕЙ</footer>
+    <footer><span className="footer-dot" /> {calendarData && calendar ? `Оновлено: ${new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short' }).format(calendarData.updatedAt)}` : 'PEOPLEFORCE · КАЛЕНДАР ВІДСУТНОСТЕЙ'}</footer>
   </main>;
 }
 export default App;
