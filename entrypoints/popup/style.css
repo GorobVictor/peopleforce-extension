@@ -5,3 +5,4 @@ button, input { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 3px solid #80b9aa; outline-offset: 2px; }
 button:disabled { cursor: default; opacity: .55; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { background: #141c19; } }

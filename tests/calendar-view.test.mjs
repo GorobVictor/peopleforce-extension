@@ -45,3 +45,11 @@ test('restores only valid saved date ranges', async () => {
   assert.equal(readSavedRange({ from: '2026-01-01', to: '2027-01-01' }), null);
   assert.equal(readSavedRange(null), null);
 });
+
+test('generates inclusive days across leap days and year boundaries', async () => {
+  const { daysForRange } = await import('../lib/calendar-view.ts');
+  assert.deepEqual(daysForRange('2024-02-28', '2024-03-01'), ['2024-02-28', '2024-02-29', '2024-03-01']);
+  assert.deepEqual(daysForRange('2025-12-31', '2026-01-02'), ['2025-12-31', '2026-01-01', '2026-01-02']);
+  assert.deepEqual(daysForRange('9999-12-31', '9999-12-31'), ['9999-12-31']);
+  assert.throws(() => daysForRange('2026-02-02', '2026-02-01'));
+});

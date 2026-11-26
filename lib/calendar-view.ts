@@ -67,6 +67,13 @@ export function readSavedRange(value: unknown): { from: string; to: string } | n
   }
 }
 
+export function daysForRange(from: string, to: string): string[] {
+  monthsForRange(from, to);
+  const days = [from];
+  while (days[days.length - 1] !== to) days.push(addDays(days[days.length - 1]!, 1));
+  return days;
+}
+
 export function mergeCalendars(calendars: CalendarPerson[][]): CalendarPerson[] {
   const people = new Map<string, CalendarPerson>();
   for (const calendar of calendars) for (const person of calendar) {
