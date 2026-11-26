@@ -22,7 +22,7 @@ export function calendarUrl(month: string): URL {
   url.search = new URLSearchParams({
     from: `${month}-01`,
     to: `${month}-${days[monthNumber - 1]}`,
-    'settings[empty_rows]': 'false',
+    'settings[empty_rows]': 'true',
     'settings[public_holidays]': 'true',
     'settings[leave_requests]': 'true',
   }).toString();
