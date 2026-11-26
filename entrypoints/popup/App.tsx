@@ -13,6 +13,16 @@ const tabs: { id: Tab; label: string }[] = [
 const dateString = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const formatDate = (date: string) => new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${date}T12:00:00`));
 
+function Icon({ name, className }: { name: 'calendar' | 'search' | 'filter' | 'check'; className?: string }) {
+  const paths = {
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4M17 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" /></>,
+    search: <><circle cx="11" cy="11" r="7" /><path d="m16 16 4 4" /></>,
+    filter: <><path d="M4 7h16M7 12h10M10 17h4" /></>,
+    check: <path d="m5 12 4 4L19 6" />,
+  };
+  return <svg className={className} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+}
+
 function App() {
   const [today] = useState(() => dateString(new Date()));
   const month = today.slice(0, 7);
@@ -52,7 +62,13 @@ function App() {
       setLoading(false);
       return () => controller.abort();
     }
-    Promise.all(monthKey.split(',').map(async (value) => parseCalendar(await fetchCalendar(value, controller.signal))))
+    (async () => {
+      const results: CalendarPerson[][] = [];
+      for (const value of monthKey.split(',')) {
+        results.push(parseCalendar(await fetchCalendar(value, controller.signal)));
+      }
+      return results;
+    })()
       .then((results) => { if (!controller.signal.aborted) setCalendar(mergeCalendars(results)); })
       .catch((reason: unknown) => { if (!controller.signal.aborted) setError(reason instanceof TypeError ? 'Не вдалося з’єднатися з PeopleForce. Перевірте мережу та спробуйте ще раз.' : reason instanceof Error ? reason.message : 'Не вдалося завантажити календар.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -77,9 +93,9 @@ function App() {
 
   return <main>
     <header className="header">
-      <div className="brand-icon" aria-hidden="true">✳</div>
+      <div className="brand-icon"><Icon name="calendar" /></div>
       <div><div className="eyebrow">PEOPLEFORCE</div><h1>Відсутності команди</h1></div>
-      <span className="header-badge">КАЛЕНДАР</span>
+      
     </header>
     <nav className="tabs" aria-label="Розділи календаря">
       {tabs.map((item) => <button key={item.id} type="button" aria-current={tab === item.id ? 'page' : undefined} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}>{item.label}</button>)}
@@ -92,12 +108,12 @@ function App() {
       {!loading && selectionReady && !error && calendar && monthKey && (tab === 'settings' ? <>
         <div className="section-heading"><div><p className="kicker">ФІЛЬТР</p><h2>Люди</h2><p className="description">Оберіть людей, чиї відсутності хочете бачити. Якщо нікого не обрано, показуємо всіх.</p></div></div>
         <div className="filter-bar"><span>{selection.length ? `Обрано: ${selection.length}` : 'Показуємо всіх'}</span>{selection.length > 0 && <button className="text-button" disabled={!selectionReady || saving} onClick={() => void updateSelection([])}>Очистити</button>}</div>
-        <label className="search"><span className="sr-only">Пошук людей</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Знайти людину" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+        <label className="search"><span className="sr-only">Пошук людей</span><Icon name="search" /><input type="search" placeholder="Знайти людину" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
         <div className="people-list">{options.length ? options.map((person) => <label className="person-option" key={person.id}><span className="avatar">{person.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><span>{person.name}</span><input type="checkbox" disabled={!selectionReady || saving} checked={selection.some((item) => item.id === person.id)} onChange={(event) => void updateSelection(event.target.checked ? [...selection, { id: person.id, name: person.name }] : selection.filter((item) => item.id !== person.id))} /></label>) : <p className="empty-small">Людей не знайдено.</p>}</div>
       </> : <>
-        <div className="section-heading"><div><p className="kicker">ОГЛЯД ВІДСУТНОСТЕЙ</p><h2>{tab === 'today' ? 'Сьогодні' : tab === 'month' ? 'Цей місяць' : 'Обраний період'}</h2><p className="description">{rangeFrom === rangeTo ? formatDate(rangeFrom) : `${formatDate(rangeFrom)} — ${formatDate(rangeTo)}`}</p></div><span className="count">{total}</span></div>
-        <div className="filter-note"><span className="filter-dot" />{selection.length ? `Фільтр: ${selection.length} обрано` : 'Усі люди'}<button className="text-button" onClick={() => setTab('settings')}>Змінити</button></div>
-        {visible.length ? <div className="absence-list">{visible.map((person) => <article className="person-card" key={person.id}><div className="person-heading"><span className="avatar">{person.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><strong>{person.name}</strong></div><div className="events">{person.absences.map((absence) => <div className="event" key={absence.id}><span className="event-mark" /><div><strong>{absence.type}</strong><p>{formatDate(absence.from)}{absence.to !== absence.from && ` — ${formatDate(absence.to)}`}</p></div>{absence.status && <span className="event-status">{absence.status}</span>}</div>)}</div></article>)}</div> : <div className="empty"><div className="empty-icon" aria-hidden="true">✓</div><strong>Відсутностей не знайдено</strong><p>За цей період для обраних людей немає записів.</p></div>}
+        <div className="section-heading"><div><p className="kicker">ОГЛЯД ВІДСУТНОСТЕЙ</p><h2>{tab === 'today' ? 'Сьогодні' : tab === 'month' ? 'Цей місяць' : 'Обраний період'}</h2><p className="description">{rangeFrom === rangeTo ? formatDate(rangeFrom) : `${formatDate(rangeFrom)} — ${formatDate(rangeTo)}`}</p></div><span className="count"><strong>{total}</strong><span>записів</span></span></div>
+        <div className="filter-note"><Icon name="filter" />{selection.length ? `Обрано людей: ${selection.length}` : 'Показуємо всіх людей'}<button className="text-button" onClick={() => setTab('settings')}>Змінити</button></div>
+        {visible.length ? <div className="absence-list">{visible.map((person) => <article className="person-card" key={person.id}><div className="person-heading"><span className="avatar">{person.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><strong>{person.name}</strong></div><div className="events">{person.absences.map((absence) => <div className="event" key={absence.id}><span className="event-mark" /><div><strong>{absence.type}</strong><p>{formatDate(absence.from)}{absence.to !== absence.from && ` — ${formatDate(absence.to)}`}</p></div>{absence.status && <span className="event-status">{absence.status}</span>}</div>)}</div></article>)}</div> : <div className="empty"><div className="empty-icon"><Icon name="check" /></div><strong>Відсутностей не знайдено</strong><p>За цей період для обраних людей немає записів.</p>{selection.length > 0 && <button className="empty-action" onClick={() => setTab('settings')}>Перевірити фільтр людей</button>}</div>}
       </>)}
     </section>
     <footer><span className="footer-dot" /> PEOPLEFORCE · КАЛЕНДАР ВІДСУТНОСТЕЙ</footer>

@@ -52,3 +52,22 @@ h2 { font-size: 22px; letter-spacing: -.03em; line-height: 1.2; }
 footer { display: flex; align-items: center; gap: 6px; padding: 13px 22px; color: #a0aea5; border-top: 1px solid #e8ede9; font-size: 9px; letter-spacing: .08em; font-weight: 700; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+/* Clearer controls and visual hierarchy in the compact popup. */
+.brand-icon svg { width: 21px; height: 21px; }
+.tabs button { min-height: 44px; font-size: 12px; }
+.tabs button.active { font-weight: 750; }
+.count { min-width: 62px; height: auto; padding: 7px 10px; gap: 1px; }
+.count strong { font-size: 16px; line-height: 1; }
+.count span { color: #527d6e; font-size: 10px; font-weight: 600; }
+.filter-note { min-height: 44px; color: #405e50; }
+.filter-note svg, .search svg { width: 17px; height: 17px; flex: 0 0 17px; color: #50806c; }
+.text-button { padding: 7px 5px; }
+.text-button:hover, .empty-action:hover { color: #174f3d; text-decoration: underline; }
+.search { min-height: 42px; }
+.search:focus-within { border-color: #438c70; box-shadow: 0 0 0 3px #dceee4; }
+.person-option { min-height: 50px; }
+.person-option:hover { border-color: #a6cdb6; background: #f9fcfa; }
+.person-option:has(input:checked) { border-color: #91c3a5; background: #f4faf6; }
+.empty-icon svg { width: 23px; height: 23px; }
+.empty-action { margin-top: 14px; padding: 8px 12px; border: 1px solid #b8d5c3; border-radius: 8px; background: #fff; color: #24725a; font-size: 12px; font-weight: 700; }

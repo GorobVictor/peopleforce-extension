@@ -27,5 +27,18 @@ test('rejects missing tables, malformed dates and unrecognized event widths', ()
   assert.throws(() => parseCalendar({ ...response(''), turboStream: '<html></html>' }), /таблицю/);
   assert.throws(() => parseCalendar({ ...response(''), to: '2025-02-27' }), /діапазон/);
   assert.throws(() => parseCalendar(response(row('1', 'Test', { 1: event('1', 'Leave', 150) }))), /формат відсутності/);
-  assert.throws(() => parseCalendar(response('<tr id="calendar_row_employee_1"><th><a href="/people/1">Name</a></th><td></td></tr>')), /дат/);
+  assert.throws(() => parseCalendar(response('<tr id="calendar_row_employee_1"><th><a href="/people/1">Name</a></th><td></td></tr>')), /очікується днів — 28, отримано клітинок — 1, об’єднаних клітинок — 0/);
+  assert.throws(() => parseCalendar(response('<tr id="calendar_row_employee_1"><th><a href="/people/1">Name</a></th><td colspan="2"></td></tr>')), /об’єднаних клітинок — 1 \(colspan: 2\)/);
+});
+
+
+test('rejects a recognizable calendar for another month with the same number of days', () => {
+  const headers = Array.from({ length: 28 }, (_, i) => {
+    const weekdays = ['Сб', 'Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт'];
+    return `<th>${i + 1} ${weekdays[i % 7]}</th>`;
+  }).join('');
+  const sample = response(row('1', 'Test')).turboStream.replace('<tbody', `<thead><tr><th></th>${headers}</tr></thead><tbody`);
+  assert.equal(parseCalendar({ ...response(''), turboStream: sample }).length, 1);
+  const wrong = sample.replace('1 Сб', '1 Пт');
+  assert.throws(() => parseCalendar({ ...response(''), turboStream: wrong }), /інший місяць/);
 });

@@ -32,6 +32,21 @@ export function parseCalendar({ from, to, turboStream }: CalendarResponse): Cale
   const timeline = template?.content.querySelector('tbody#timeline');
   if (!timeline) throw new Error('У відповіді PeopleForce не знайдено таблицю календаря.');
 
+  // Recognizable Ukrainian headers let us reject a response for a different month,
+  // including one with the same number of days as the requested month.
+  const headers = Array.from(timeline.closest('table')?.querySelectorAll('thead th') ?? []).slice(1);
+  const weekdays = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+  const parsedHeaders = headers.map((header) => /^(\d{1,2})\s*(нд|пн|вт|ср|чт|пт|сб)\.?$/iu.exec(header.textContent?.trim() ?? ''));
+  if (parsedHeaders.length && parsedHeaders.every(Boolean)) {
+    const year = Number(from.slice(0, 4));
+    const monthIndex = Number(from.slice(5, 7)) - 1;
+    if (parsedHeaders.length !== daysInMonth || parsedHeaders.some((match, index) => {
+      const date = new Date(0);
+      date.setUTCFullYear(year, monthIndex, index + 1);
+      return Number(match![1]) !== index + 1 || match![2]!.toLocaleLowerCase('uk') !== weekdays[date.getUTCDay()];
+    })) throw new Error('PeopleForce повернув календар за інший місяць, ніж запитано.');
+  }
+
   const dateFor = (day: number) => `${month}-${String(day).padStart(2, '0')}`;
   return Array.from(timeline.children).map((row): CalendarPerson => {
     const id = /^calendar_row_employee_(\d+)$/.exec(row.id)?.[1];
@@ -42,7 +57,8 @@ export function parseCalendar({ from, to, turboStream }: CalendarResponse): Cale
 
     const cells = Array.from(row.children).filter((cell) => cell.tagName === 'TD');
     if (cells.length !== daysInMonth || cells.some((cell) => cell.hasAttribute('colspan'))) {
-      throw new Error('Невідомий формат дат у календарі PeopleForce.');
+      const spans = cells.map((cell) => cell.getAttribute('colspan')).filter((value): value is string => value !== null);
+      throw new Error(`Невідомий формат дат у календарі PeopleForce: очікується днів — ${daysInMonth}, отримано клітинок — ${cells.length}, об’єднаних клітинок — ${spans.length}${spans.length ? ` (colspan: ${spans.join(', ')})` : ''}.`);
     }
     const absences: Absence[] = [];
     const ids = new Set<string>();

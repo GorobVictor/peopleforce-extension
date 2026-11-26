@@ -25,6 +25,7 @@ export function calendarUrl(month: string): URL {
     'settings[empty_rows]': 'true',
     'settings[public_holidays]': 'true',
     'settings[leave_requests]': 'true',
+    persist: 'true',
   }).toString();
   return url;
 }
@@ -33,7 +34,8 @@ export async function fetchCalendar(month: string, signal?: AbortSignal): Promis
   const url = calendarUrl(month);
   const response = await fetch(url, {
     credentials: 'include',
-    headers: { Accept: 'text/vnd.turbo-stream.html' },
+    cache: 'no-store',
+    headers: { Accept: 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml', 'X-Requested-With': 'XMLHttpRequest' },
     signal,
   });
 
