@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { fetchCalendar, type CalendarResponse } from '@/lib/peopleforce';
+import { fetchCalendar } from '@/lib/peopleforce';
+import { parseCalendar, type CalendarPerson } from '@/lib/calendar-parser';
 import './App.css';
 
 function currentMonth(): string {
@@ -9,7 +10,7 @@ function currentMonth(): string {
 
 function App() {
   const [month, setMonth] = useState(currentMonth);
-  const [calendar, setCalendar] = useState<CalendarResponse | null>(null);
+  const [calendar, setCalendar] = useState<CalendarPerson[] | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -20,7 +21,7 @@ function App() {
     setLoading(true);
 
     fetchCalendar(month, controller.signal)
-      .then(setCalendar)
+      .then((response) => setCalendar(parseCalendar(response)))
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
           setError(reason instanceof Error ? reason.message : 'Не вдалося завантажити календар.');
@@ -44,7 +45,7 @@ function App() {
         }} />
       </label>
       <p className="status" role="status">
-        {loading ? 'Завантаження календаря…' : error || (calendar && 'Дані календаря отримано.')}
+        {loading ? 'Завантаження календаря…' : error || (calendar && `Дані календаря отримано: ${calendar.length} людей.`)}
       </p>
     </main>
   );
