@@ -32,8 +32,8 @@ h2 { font-size: 18px; letter-spacing: -.03em; line-height: 1.2; }
 .event-mark { align-self: stretch; width: 3px; border-radius: 4px; background: #69b79b; }
 .event p { margin-top: 4px; color: #819089; font-size: 11px; }
 .event-status { margin-left: auto; max-width: 130px; border-radius: 20px; padding: 5px 8px; background: #edf5ef; color: #4e8468; font-size: 10px; text-align: center; }
-.range-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; }
-.range-inputs label { display: grid; gap: 6px; color: #708179; font-size: 11px; font-weight: 700; }
+.range-inputs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; margin-bottom: 12px; }
+.range-inputs label { display: grid; gap: 3px; color: #708179; font-size: 11px; font-weight: 700; }
 .range-inputs input, .search { width: 100%; border: 1px solid #dce6df; border-radius: 9px; background: #fff; color: #30443b; padding: 9px 10px; font-size: 12px; }
 .filter-bar { margin: 18px 0 9px; }
 .search { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: #8a9b92; font-size: 19px; padding: 5px 11px; }
@@ -78,9 +78,11 @@ footer { display: flex; align-items: center; gap: 6px; padding: 13px 22px; color
 /* Fit the navigation in a compact single row. */
 .tabs { padding: 0 8px; }
 .tabs button { flex: 1 1 auto; }
-.range-presets { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
-.range-presets button { padding: 7px 9px; border: 1px solid #dce6df; border-radius: 8px; background: #fff; color: #405e50; font-size: 11px; font-weight: 600; }
+.range-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.range-presets button { padding: 5px 8px; border: 1px solid #dce6df; border-radius: 8px; background: #fff; color: #405e50; font-size: 11px; font-weight: 600; }
 .range-presets button[aria-pressed="true"] { border-color: #91c3a5; background: #e7f3eb; color: #22644f; }
 .event p.event-hint { color: #24725a; font-weight: 600; }
 .error-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 a.secondary { display: inline-block; text-decoration: none; }
+.range-inputs input { min-width: 0; padding: 6px 8px; }
+.range-reset { align-self: end; min-height: 31px; white-space: nowrap; }

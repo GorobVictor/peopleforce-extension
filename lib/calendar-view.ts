@@ -55,6 +55,18 @@ export function monthsForRange(from: string, to: string): string[] {
   });
 }
 
+export function readSavedRange(value: unknown): { from: string; to: string } | null {
+  if (!value || typeof value !== 'object') return null;
+  const range = value as Record<string, unknown>;
+  if (typeof range.from !== 'string' || typeof range.to !== 'string') return null;
+  try {
+    monthsForRange(range.from, range.to);
+    return { from: range.from, to: range.to };
+  } catch {
+    return null;
+  }
+}
+
 export function mergeCalendars(calendars: CalendarPerson[][]): CalendarPerson[] {
   const people = new Map<string, CalendarPerson>();
   for (const calendar of calendars) for (const person of calendar) {

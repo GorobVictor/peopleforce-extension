@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchCalendar } from '@/lib/peopleforce';
 import { parseCalendar, type CalendarPerson } from '@/lib/calendar-parser';
-import { absenceHint, mergeCalendars, monthRange, monthsForRange, weekRange } from '@/lib/calendar-view';
+import { absenceHint, mergeCalendars, monthRange, monthsForRange, readSavedRange, weekRange } from '@/lib/calendar-view';
 import { calendarCacheKey, readCachedCalendar } from '@/lib/calendar-cache';
 import './App.css';
 
@@ -32,6 +32,9 @@ function App() {
   const [tab, setTab] = useState<Tab>('today');
   const [from, setFrom] = useState(`${month}-01`);
   const [to, setTo] = useState(`${month}-${lastDay}`);
+  const [rangeReady, setRangeReady] = useState(false);
+  const [rangeStorageError, setRangeStorageError] = useState('');
+  const rangeWrites = useRef<Promise<void>>(Promise.resolve());
   const [selection, setSelection] = useState<Selection>([]);
   const [selectionReady, setSelectionReady] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -56,6 +59,14 @@ function App() {
     browser.storage.local.get('selectedPeople').then((data) => {
       if (Array.isArray(data.selectedPeople)) setSelection(data.selectedPeople.filter((item): item is { id: string; name: string } => typeof item?.id === 'string' && typeof item?.name === 'string'));
     }).catch(() => setStorageError('Не вдалося прочитати збережений фільтр.')).finally(() => setSelectionReady(true));
+  }, []);
+
+  useEffect(() => {
+    browser.storage.local.get('selectedDateRange').then((data) => {
+      const saved = readSavedRange(data.selectedDateRange);
+      if (saved) { setFrom(saved.from); setTo(saved.to); }
+    }).catch(() => setRangeStorageError('Не вдалося прочитати збережений період.'))
+      .finally(() => setRangeReady(true));
   }, []);
 
   useEffect(() => {
@@ -105,6 +116,16 @@ function App() {
     finally { setSaving(false); }
   }
 
+  function updateRange(next: { from: string; to: string }, reset = false) {
+    setFrom(next.from); setTo(next.to);
+    if (!reset && !readSavedRange(next)) return;
+    setRangeStorageError('');
+    rangeWrites.current = rangeWrites.current.then(async () => {
+      if (reset) await browser.storage.local.remove('selectedDateRange');
+      else await browser.storage.local.set({ selectedDateRange: next });
+    }).catch(() => setRangeStorageError('Не вдалося зберегти період. Спробуйте ще раз.'));
+  }
+
   const people = calendar ?? [];
   const options = mergeCalendars([people, selection.map((person) => ({ ...person, absences: [] }))])
     .filter((person) => person.name.toLocaleLowerCase('uk').includes(search.toLocaleLowerCase('uk')));
@@ -120,13 +141,14 @@ function App() {
       <div className="refresh-indicator" role="status" aria-live="polite">{loading && calendar && <><span className="spinner" aria-hidden="true" /><span className="sr-only">Оновлюємо збережені дані</span></>}</div>
     </header>
     <nav className="tabs" aria-label="Розділи календаря">
-      {tabs.map((item) => <button key={item.id} type="button" aria-current={tab === item.id ? 'page' : undefined} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}>{item.label}</button>)}
+      {tabs.map((item) => <button key={item.id} type="button" disabled={item.id === 'range' && !rangeReady} aria-current={tab === item.id ? 'page' : undefined} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}>{item.label}</button>)}
     </nav>
     <section className="content">
-      {tab === 'range' && <><div className="range-presets" aria-label="Швидкий вибір періоду">{[{ label: 'Цей тиждень', range: weekRange(today) }, { label: 'Наступний тиждень', range: weekRange(today, 1) }, { label: 'Цей місяць', range: monthRange(today) }, { label: 'Наступний місяць', range: monthRange(today, 1) }].map(({ label, range }) => <button key={label} type="button" aria-pressed={from === range.from && to === range.to} onClick={() => { setFrom(range.from); setTo(range.to); }}>{label}</button>)}</div><div className="range-inputs"><label>Від<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label>До<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label></div></>}
+      {tab === 'range' && <><div className="range-presets" aria-label="Швидкий вибір періоду">{[{ label: 'Цей тиждень', range: weekRange(today) }, { label: 'Наступний тиждень', range: weekRange(today, 1) }, { label: 'Цей місяць', range: monthRange(today) }, { label: 'Наступний місяць', range: monthRange(today, 1) }].map(({ label, range }) => <button key={label} type="button" aria-pressed={from === range.from && to === range.to} onClick={() => updateRange(range)}>{label}</button>)}</div><div className="range-inputs"><label>Від<input type="date" value={from} onChange={(event) => updateRange({ from: event.target.value, to })} /></label><label>До<input type="date" value={to} onChange={(event) => updateRange({ from, to: event.target.value })} /></label><button type="button" className="range-reset text-button" aria-label="Скинути до поточного місяця" title="Скинути до поточного місяця" onClick={() => updateRange(monthRange(today), true)}>Скинути</button></div></>}
       {((loading && !calendar) || !selectionReady) && <div className="state" role="status"><span className="spinner" />Завантажуємо календар...</div>}
       {error && !loading && <div className="message error" role="alert"><strong>{calendar ? 'Не вдалося оновити календар' : 'Не вдалося отримати календар'}</strong><p>{error}</p>{calendar && <p>Показуємо збережені дані від {new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short' }).format(calendarData!.updatedAt)}.</p>}<div className="error-actions">{error.includes('Увійдіть у PeopleForce') && <a className="secondary" href="https://wtt-solutions.peopleforce.io/" target="_blank" rel="noreferrer">Відкрити PeopleForce</a>}<button className="secondary" onClick={() => setRetry((value) => value + 1)}>Спробувати знову</button></div></div>}
       {storageError && <div className="message error" role="alert">{storageError}</div>}
+      {rangeStorageError && <div className="message error" role="alert">{rangeStorageError}</div>}
       {selectionReady && calendar && monthKey && (tab === 'settings' ? <>
         <div className="section-heading"><div><p className="kicker">ФІЛЬТР</p><h2>Люди</h2><p className="description">Оберіть людей, чиї відсутності хочете бачити. Якщо нікого не обрано, показуємо всіх.</p></div></div>
         <div className="filter-bar"><span>{selection.length ? `Обрано: ${selection.length}` : 'Показуємо всіх'}</span>{selection.length > 0 && <button className="text-button" disabled={!selectionReady || saving} onClick={() => void updateSelection([])}>Очистити</button>}</div>

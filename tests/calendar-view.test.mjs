@@ -36,3 +36,12 @@ test('hints avoid guessing at clipped month boundaries and overlapping absences'
   assert.equal(absenceHint('2026-11-25', '2026-11-30', '2026-11-26'), null);
   assert.equal(absenceHint('2026-11-25', '2026-11-26', '2026-11-26', [{ from: '2026-11-27', to: '2026-11-28' }]), null);
 });
+
+test('restores only valid saved date ranges', async () => {
+  const { readSavedRange } = await import('../lib/calendar-view.ts');
+  assert.deepEqual(readSavedRange({ from: '2026-11-20', to: '2026-12-05' }), { from: '2026-11-20', to: '2026-12-05' });
+  assert.equal(readSavedRange({ from: '2026-02-30', to: '2026-03-01' }), null);
+  assert.equal(readSavedRange({ from: '2026-12-01', to: '2026-11-01' }), null);
+  assert.equal(readSavedRange({ from: '2026-01-01', to: '2027-01-01' }), null);
+  assert.equal(readSavedRange(null), null);
+});
