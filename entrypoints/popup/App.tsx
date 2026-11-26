@@ -15,9 +15,11 @@ const formatDate = (date: string) => new Intl.DateTimeFormat('uk-UA', { day: 'nu
 
 function App() {
   const [today] = useState(() => dateString(new Date()));
+  const month = today.slice(0, 7);
+  const lastDay = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0).getDate();
   const [tab, setTab] = useState<Tab>('today');
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const [from, setFrom] = useState(`${month}-01`);
+  const [to, setTo] = useState(`${month}-${lastDay}`);
   const [selection, setSelection] = useState<Selection>([]);
   const [selectionReady, setSelectionReady] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -27,8 +29,6 @@ function App() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
-  const month = today.slice(0, 7);
-  const lastDay = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0).getDate();
   const rangeFrom = tab === 'range' ? from : tab === 'today' ? today : `${month}-01`;
   const rangeTo = tab === 'range' ? to : tab === 'today' ? today : `${month}-${lastDay}`;
   // Settings needs the current month's complete list regardless of the selected date range.

@@ -15,7 +15,8 @@
     "postinstall": "wxt prepare",
     "build:all": "npm run build && npm run build:firefox",
     "zip:all": "npm run zip && npm run zip:firefox",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "dev:edge": "wxt -b edge"
   },
   "dependencies": {
     "react": "^19.2.4",
