@@ -87,6 +87,10 @@ a.secondary { display: inline-block; text-decoration: none; }
 .range-inputs input { min-width: 0; padding: 6px 8px; }
 .range-reset { align-self: end; min-height: 31px; white-space: nowrap; }
 .results-controls { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.overview-summary { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px; padding: 10px 12px; border: 1px solid #dcebe1; border-radius: 9px; background: #f0f7f2; color: #405e50; font-size: 12px; line-height: 1.4; }
+.overview-summary strong { color: #22644f; font-size: 14px; }
+:root[data-theme="dark"] .overview-summary { background: #293a30; border-color: #3a5042; color: #d4e8da; }
+:root[data-theme="dark"] .overview-summary strong { color: #9cdbb9; }
 .results-controls .filter-note { flex: 1; min-width: 0; margin: 0; }
 .view-switch { display: flex; flex: none; gap: 2px; padding: 2px; border-radius: 8px; background: #eaf0eb; }
 .view-switch button { border: 0; border-radius: 6px; padding: 5px 9px; background: transparent; color: #60766a; font-size: 11px; font-weight: 700; }

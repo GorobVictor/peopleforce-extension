@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fetchCalendar } from '@/lib/peopleforce';
 import { parseCalendar, type CalendarPerson } from '@/lib/calendar-parser';
-import { absenceHint, mergeCalendars, monthRange, monthsForRange, readSavedRange, weekRange } from '@/lib/calendar-view';
+import { absenceHint, expectedReturnsTomorrow, mergeCalendars, monthRange, monthsForRange, readSavedRange, weekRange } from '@/lib/calendar-view';
 import { calendarCacheKey, readCachedCalendar } from '@/lib/calendar-cache';
 import { TimelineView } from './Views';
 import { readTheme, resolvedTheme, type Theme } from '@/lib/theme';
@@ -175,10 +175,12 @@ function App() {
   const people = calendar ?? [];
   const options = mergeCalendars([people, selection.map((person) => ({ ...person, absences: [] }))])
     .filter((person) => person.name.toLocaleLowerCase('uk').includes(search.toLocaleLowerCase('uk')));
-  const visible = people.filter((person) => !selection.length || selection.some((item) => item.id === person.id))
+  const selectedPeople = people.filter((person) => !selection.length || selection.some((item) => item.id === person.id));
+  const visible = selectedPeople
     .map((person) => ({ ...person, absences: person.absences.filter((absence) => absence.from <= rangeTo && absence.to >= rangeFrom) }))
     .filter((person) => person.absences.length);
   const total = visible.reduce((sum, person) => sum + person.absences.length, 0);
+  const returnsTomorrow = tab === 'today' ? expectedReturnsTomorrow(selectedPeople, today) : 0;
 
   if (!themeReady) return null;
 
@@ -209,6 +211,7 @@ function App() {
         <div className="section-heading"><div><p className="kicker">ОГЛЯД ВІДСУТНОСТЕЙ</p><h2>{tab === 'today' ? 'Сьогодні' : tab === 'week' ? 'Цей тиждень' : tab === 'nextWeek' ? 'Наступний тиждень' : tab === 'month' ? 'Цей місяць' : 'Обраний період'}</h2><p className="description">{rangeFrom === rangeTo ? formatDate(rangeFrom) : `${formatDate(rangeFrom)} — ${formatDate(rangeTo)}`}</p></div><span className="count"><strong>{total}</strong><span>записів</span></span></div>
         <div className="results-controls"><div className="filter-note"><Icon name="filter" />{selection.length ? `Обрано людей: ${selection.length}` : 'Показуємо всіх людей'}<button className="text-button" onClick={() => setTab('settings')}>Змінити</button></div>
         {viewReady && <div className="view-switch" role="group" aria-label="Вигляд відсутностей">{([{ id: 'list', label: 'Список' }, { id: 'timeline', label: 'Графік' }] as const).map((option) => <button type="button" key={option.id} aria-pressed={view === option.id} onClick={() => updateView(option.id)}>{option.label}</button>)}</div>}</div>
+        <div className="overview-summary" aria-label="Підсумок відсутностей"><span><strong>{visible.length}</strong> {tab === 'today' ? 'людей відсутні сьогодні' : 'людей мають відсутності за період'}</span>{returnsTomorrow > 0 && <span><strong>{returnsTomorrow}</strong> очікувано повернуться завтра</span>}</div>
         {viewReady && (visible.length ? view === 'timeline' ? <TimelineView people={visible} from={rangeFrom} to={rangeTo} today={today} /> : <div className="absence-list">{visible.map((person) => <article className="person-card" key={person.id}><div className="person-heading"><span className="avatar">{person.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><strong>{person.name}</strong></div><div className="events">{person.absences.map((absence) => <div className={`event event--${absenceKind(absence.type)}`} key={absence.id}><span className="event-mark" /><div><strong>{absence.type}</strong><p>{formatDate(absence.from)}{absence.to !== absence.from && ` — ${formatDate(absence.to)}`}</p>{absenceHint(absence.from, absence.to, today, (people.find((item) => item.id === person.id)?.absences ?? []).filter((item) => item.id !== absence.id)) && <p className="event-hint">{absenceHint(absence.from, absence.to, today, (people.find((item) => item.id === person.id)?.absences ?? []).filter((item) => item.id !== absence.id))}</p>}</div>{absence.status && <span className="event-status">{absence.status}</span>}</div>)}</div></article>)}</div> : <div className="empty"><div className="empty-icon"><Icon name="check" /></div><strong>Відсутностей не знайдено</strong><p>За цей період для обраних людей немає записів.</p>{selection.length > 0 && <button className="empty-action" onClick={() => setTab('settings')}>Перевірити фільтр людей</button>}</div>)}
       </>)}
     </section>

@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { monthsForRange, mergeCalendars } from '../lib/calendar-view.ts';
+import { monthsForRange, mergeCalendars, expectedReturnsTomorrow } from '../lib/calendar-view.ts';
+
+test('counts expected returns once per person and avoids guessing about continued absences', () => {
+  const event = (from, to) => ({ id: from, from, to, title: 'Leave', type: 'Leave', status: null });
+  const people = [
+    { id: '1', name: 'A', absences: [event('2026-11-24', '2026-11-26'), event('2026-11-25', '2026-11-26')] },
+    { id: '2', name: 'B', absences: [event('2026-11-25', '2026-11-26'), event('2026-11-27', '2026-11-28')] },
+    { id: '3', name: 'C', absences: [event('2026-11-25', '2026-11-30')] },
+  ];
+  assert.equal(expectedReturnsTomorrow(people, '2026-11-26'), 1);
+  assert.equal(expectedReturnsTomorrow(people, '2026-11-30'), 0);
+});
 
 test('builds ranges across years and validates dates', () => {
   assert.deepEqual(monthsForRange('2025-12-30', '2026-02-01'), ['2025-12', '2026-01', '2026-02']);

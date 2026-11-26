@@ -35,6 +35,13 @@ export function absenceHint(from: string, to: string, today: string, otherAbsenc
   return null;
 }
 
+/** Count people once, and only predict a return when the available calendar supports it. */
+export function expectedReturnsTomorrow(people: CalendarPerson[], today: string): number {
+  return people.filter((person) => person.absences.some((absence, index) =>
+    absenceHint(absence.from, absence.to, today, person.absences.filter((_, other) => other !== index)) === 'Очікуване повернення завтра',
+  )).length;
+}
+
 export function monthsForRange(from: string, to: string): string[] {
   const valid = (date: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
